@@ -174,6 +174,35 @@ def sync_page(n: Notion, page_id: str, diary_db_id: str, latest_diary: dict | No
         log.info("보유주식 제목과 표 블록을 새로 만들었습니다.")
 
 
+def sync_chart_section(n: Notion, page_id: str, image_url: str) -> None:
+    """'📊 분류별 비율' 제목 + 이미지 블록. 이미지 블록이 있으면 링크만 바꾸고, 없으면 만든다.
+    위치: 보유주식 표 바로 아래."""
+    blocks = n.children(page_id)
+    image = {"type": "external", "external": {"url": image_url}}
+    ch = find_index(blocks, is_heading_with(C.CHART_HEADING))
+    if ch >= 0:
+        nxt = blocks[ch + 1] if ch + 1 < len(blocks) else None
+        if nxt is not None and nxt["type"] == "image":
+            n.update_block(nxt["id"], {"image": {"external": {"url": image_url}}})
+        else:
+            n.append_children(page_id, [{"object": "block", "type": "image", "image": image}], after=blocks[ch]["id"])
+            log.info("분류별 비율 이미지 블록을 새로 만들었습니다.")
+        return
+
+    hh = find_index(blocks, is_heading_with(C.HOLDINGS_HEADING))
+    if hh >= 0 and hh + 1 < len(blocks) and blocks[hh + 1]["type"] == "table":
+        anchor = blocks[hh + 1]["id"]
+    else:
+        first_db = find_index(blocks, lambda b: b["type"] == "child_database")
+        limit = first_db if first_db >= 0 else len(blocks)
+        anchor = blocks[limit - 1]["id"] if limit > 0 else None
+    n.append_children(page_id, [
+        {"object": "block", "type": "heading_3", "heading_3": {"rich_text": text(C.CHART_HEADING)}},
+        {"object": "block", "type": "image", "image": image},
+    ], after=anchor)
+    log.info("분류별 비율 제목과 이미지 블록을 새로 만들었습니다.")
+
+
 def new_table(head: list[Cell], rows: list[list[Cell]]) -> dict:
     return {
         "object": "block", "type": "table",

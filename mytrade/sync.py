@@ -14,7 +14,9 @@ import sys
 from . import config as C
 from .holdings import Holding, Trade, compute_holdings, totals
 from .notion_api import Notion, plain
-from .page_sync import norm, sync_page
+from . import github_upload as GH
+from .chart import render_png
+from .page_sync import norm, sync_chart_section, sync_page
 from .prices import latest_price
 
 log = logging.getLogger("mytrade")
@@ -213,7 +215,25 @@ def run(n: Notion, page_id: str) -> None:
         did = norm(diary["id"])
         diary_trades = sorted([t for t in trades if did in t.diary_ids], key=lambda t: (t.date, t.created_time))
     sync_page(n, page_id, diary_db, diary, diary_trades, holdings, summary)
+    update_chart(n, page_id, holdings)
     log.info("완료")
+
+
+def update_chart(n: Notion, page_id: str, holdings: list[Holding]) -> None:
+    """분류별 비율 이미지를 만들어 mychart에 덮어쓰고, Notion 이미지 링크를 실행 시각으로 바꾼다."""
+    token, repo, path, branch = GH.settings()
+    if not token:
+        log.warning("MYCHART_TOKEN이 없어 분류별 비율 이미지는 건너뜁니다.")
+        return
+    png = render_png(holdings)
+    stamp = C.now_kst().strftime("%Y%m%d%H%M")
+    if n.dry_run:
+        log.info("[dry-run] 이미지 %d바이트, 업로드는 하지 않음", len(png))
+        return
+    GH.upload(png, token, repo, path, branch, f"분류별 비율 갱신 {stamp} KST")
+    url = f"{GH.raw_url(repo, path, branch)}?t={stamp}"
+    sync_chart_section(n, page_id, url)
+    log.info("분류별 비율 이미지 링크: %s", url)
 
 
 def main(argv: list[str] | None = None) -> None:

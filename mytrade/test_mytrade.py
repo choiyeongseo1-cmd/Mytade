@@ -61,6 +61,8 @@ class FakeNotion:
         b = copy.deepcopy(b)
         b["id"] = nid()
         body = b[b["type"]]
+        if b["type"] == "image":
+            return b
         for k in ("rich_text",):
             if k in body:
                 body[k] = [dict(t, plain_text=t["text"]["content"], annotations=t.get("annotations", {})) for t in body[k]]
@@ -87,7 +89,9 @@ class FakeNotion:
         parent, i = self._locate(bid)
         b = self.blocks[parent][i]
         t = b["type"]
-        if t == "table_row":
+        if t == "image":
+            b[t] = copy.deepcopy(body[t]) | {"type": "external"}
+        elif t == "table_row":
             b[t]["cells"] = [[dict(x, plain_text=x["text"]["content"], annotations=x.get("annotations", {})) for x in c] for c in body[t]["cells"]]
         else:
             b[t]["rich_text"] = [dict(x, plain_text=x["text"]["content"], annotations=x.get("annotations", {})) for x in body[t]["rich_text"]]
@@ -213,9 +217,27 @@ def build():
 PRICES = {"360750": 26000.0, "367380": 32000.0, "458730": 14000.0, "102110": 112000.0}
 
 
+UPLOADS = []
+
+
 class Tests(unittest.TestCase):
     def setUp(self):
         S.latest_price = lambda t: PRICES.get(t)
+        os.environ["MYCHART_TOKEN"] = "test"
+        UPLOADS.clear()
+        S.GH.upload = lambda png, *a: UPLOADS.append(png)
+
+    def test_category_totals_and_png(self):
+        from mytrade.chart import category_totals, render_png
+        from mytrade.holdings import Holding
+        hs = [Holding("A", "1", 10, 100, "국내ETF", 110), Holding("B", "2", 5, 100, "국내ETF-해외", 100),
+              Holding("C", "3", 1, 100, "해외ETF", 0)]
+        t = category_totals(hs)
+        self.assertEqual(list(t), ["국내ETF", "국내ETF-해외"])   # 0원 분류 제외
+        png = render_png(hs)
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        with open("/tmp/category_ratio.png", "wb") as f:
+            f.write(png)
 
     def test_weighted_average_and_sell(self):
         ts = [
@@ -282,6 +304,30 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(n.blocks[holdings_table_id]), 1 + 3)      # 헤더 + 3종목 (TIGER 200 제거)
         self.assertEqual(len([r for r in n.dbs[hdb]["rows"] if not r.get("archived")]), 3)
         self.assertEqual(sum(1 for b in page if block_text(b) == "💼 보유주식"), 1)
+
+    def test_chart_section(self):
+        n = build()
+        S.run(n, "page")
+        page = n.blocks["page"]
+        ci = next(i for i, b in enumerate(page) if block_text(b) == "📊 분류별 비율")
+        hi = next(i for i, b in enumerate(page) if block_text(b) == "💼 보유주식")
+        self.assertEqual(ci, hi + 2)                      # 보유주식 표 바로 아래
+        img = page[ci + 1]
+        self.assertEqual(img["type"], "image")
+        url1 = img["image"]["external"]["url"]
+        self.assertIn("raw.githubusercontent.com/choiyeongseo1-cmd/mychart/main/charts/category_ratio.png?t=", url1)
+        self.assertEqual(len(UPLOADS), 1)
+        # 재실행: 같은 이미지 블록의 링크만 바뀜
+        from mytrade import config as C
+        from datetime import datetime
+        C.now_kst = lambda: datetime(2030, 1, 1, 9, 30, tzinfo=C.KST)
+        S.run(n, "page")
+        page = n.blocks["page"]
+        self.assertEqual(sum(1 for b in page if b["type"] == "image"), 1)
+        img2 = next(b for b in page if b["type"] == "image")
+        self.assertEqual(img2["id"], img["id"])
+        self.assertTrue(img2["image"]["external"]["url"].endswith("?t=203001010930"))
+        self.assertEqual(len(UPLOADS), 2)
 
 
 if __name__ == "__main__":

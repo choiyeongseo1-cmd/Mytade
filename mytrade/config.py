@@ -19,6 +19,7 @@ SUMMARY_MARKER = "작성일자"
 DIARY_HEADING_PREFIX = "📝 매매일기"
 TRADES_LABEL = "📋 매매일지"
 HOLDINGS_HEADING = "💼 보유주식"
+CHART_HEADING = "📊 분류별 비율"
 
 CATEGORIES = ["국내종목", "국내ETF", "해외종목", "국내ETF-해외", "해외ETF"]
 
