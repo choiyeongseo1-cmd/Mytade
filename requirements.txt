@@ -1,2 +1,3 @@
 requests>=2.31
 finance-datareader>=0.9.90
+matplotlib>=3.8
