@@ -19,7 +19,19 @@ GitHub Actions가 매시 30분(KST)에 자동으로 실행합니다.
    - **최신 매매일기**: 제목의 날짜와 본문 문단(제목 줄의 more 링크는 그대로 둠)
    - **매매일지 표**: 최신 매매일기에 연결된 매매기록
    - **💼 보유주식 표**: 매매일지 표 바로 아래, 데이터베이스들보다 위
+   - **📊 분류별 비율**: 보유주식 표 바로 아래. 분류별 평가금액 합계를 원형 차트와 표로 그린 이미지(평가금액 0원 분류 제외)
+   - **🎯 목표 비중 리밸런싱 가이드**: 목표 비중(config.py의 TARGET_WEIGHTS)과 현재·매수 후 비중 막대차트, 현재가로 계산한 다음 달 50만 원 매수 수량 표
+   - **📈 내 적립식 성과 vs 다른 선택**: 실제 매매일지와 종가로 계산한 날짜별 수익률 — 내 포트폴리오 / S&P500만 / KOSPI200만 / 첫 달에 한 번에
+   - **💊 약대생의 제약·바이오 워치**: 셀트리온·삼성바이오로직스·유한양행·한미약품·알테오젠·TIGER 헬스케어의 6개월 추이(KOSPI200 비교), 52주 고점 대비, 매달 10%를 헬스케어 ETF에 넣었을 때의 수익률
    - **보유주식 데이터베이스**: 페이지 맨 아래
+
+추가 블록 세 개는 [제목 · 자동 요약 문장 · 이미지]로 이루어지고, PDF로 내보내도 그대로 보이도록 토글을 쓰지 않습니다.
+이미지는 mychart의 `charts/rebalance.png`, `charts/performance.png`, `charts/pharma.png`에 덮어씁니다.
+한 블록이 실패해도 나머지는 갱신하고, 실행 결과는 실패로 표시해 로그에서 원인을 볼 수 있게 합니다.
+
+분류별 비율 이미지는 실행할 때마다 새로 그려서 **공개 저장소 `mychart`의 같은 경로(`charts/category_ratio.png`)에 덮어씁니다.**
+Notion 이미지 블록은 `https://raw.githubusercontent.com/<계정>/mychart/main/charts/category_ratio.png?t=<실행 시각>` 링크를 가리키고,
+실행할 때마다 `?t=` 뒤 시각만 바꿉니다. 이미지 블록이 없으면 만들고, 있으면 그 블록의 링크만 바꿉니다.
 
 처음 실행할 때 보유주식 데이터베이스나 본문 표가 없으면 새로 만듭니다.
 데이터베이스를 만든 직후에는 열을 확인해서 빠진 열을 채웁니다. 이때 기본 제목 열의 이름을 `종목이름`으로 바꿉니다.
@@ -36,7 +48,13 @@ GitHub Actions가 매시 30분(KST)에 자동으로 실행합니다.
 4. **Secret 등록**: 저장소 `Settings → Secrets and variables → Actions → New repository secret`
    - Name: `NOTION_TOKEN`
    - Secret: 1번에서 복사한 토큰
-5. (선택) 다른 페이지를 쓰려면 workflow의 `env`에 `PAGE_ID`를 넣습니다. 넣지 않으면 지금의 My Trading Log 페이지를 씁니다.
+5. **mychart 저장소**: 공개(Public) 저장소 `mychart`를 만들고, README를 추가해 `main` 브랜치가 생기게 합니다.
+6. **mychart용 토큰**: GitHub `Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token`
+   - Repository access: Only select repositories → `mychart`
+   - Permissions: Contents → **Read and write**
+   - 만든 토큰을 mytrade 저장소 Secret `MYCHART_TOKEN`으로 등록합니다. (없으면 이미지 부분만 건너뜁니다.)
+   - 저장소 이름이나 계정이 다르면 workflow `env`에 `MYCHART_REPO: 계정/mychart`를 넣습니다.
+7. (선택) 다른 페이지를 쓰려면 workflow의 `env`에 `PAGE_ID`를 넣습니다. 넣지 않으면 지금의 My Trading Log 페이지를 씁니다.
 
 ## 실행
 
