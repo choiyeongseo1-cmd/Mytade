@@ -211,10 +211,13 @@ def _section_end(blocks: list[dict], hi: int) -> int:
     return j
 
 
-def sync_section(n: Notion, page_id: str, heading: str, summary: str, image_url: str, prev_heading: str) -> None:
-    """[제목 · 요약 문단 · 이미지] 섹션. 없으면 prev_heading 섹션 바로 아래에 만들고,
-    있으면 요약 문장과 이미지 링크만 바꾼다."""
-    para = {"object": "block", "type": "paragraph", "paragraph": {"rich_text": text(summary)}}
+def sync_section(n: Notion, page_id: str, heading: str, summary: str, image_url: str, prev_heading: str,
+                 purpose: str = "") -> None:
+    """[제목 · ('왜 만들었나' + 요약) 문단 · 이미지] 섹션. 없으면 prev_heading 섹션 바로 아래에 만들고,
+    있으면 문단 내용과 이미지 링크만 바꾼다."""
+    rich = (text(f"왜 만들었나: {purpose}", color="gray") + text("\n" + summary)) if purpose else text(summary)
+    summary = plain(rich)
+    para = {"object": "block", "type": "paragraph", "paragraph": {"rich_text": rich}}
     image = {"object": "block", "type": "image", "image": {"type": "external", "external": {"url": image_url}}}
     blocks = n.children(page_id)
     hi = find_index(blocks, is_heading_with(heading))
@@ -235,7 +238,7 @@ def sync_section(n: Notion, page_id: str, heading: str, summary: str, image_url:
     nxt = blocks[hi + 1] if hi + 1 < len(blocks) else None
     if nxt is not None and nxt["type"] == "paragraph":
         if block_text(nxt) != summary:
-            n.update_block(nxt["id"], {"paragraph": {"rich_text": text(summary)}})
+            n.update_block(nxt["id"], {"paragraph": {"rich_text": rich}})
         last = nxt
     else:
         last = n.append_children(page_id, [para], after=blocks[hi]["id"])[0]

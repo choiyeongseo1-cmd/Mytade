@@ -39,7 +39,7 @@ def update_extra_blocks(n: Notion, page_id: str, trades: list[Trade], holdings: 
         summary = (f"다음 달 {plan.budget:,.0f}원 매수 가이드 → {buys} (남는 돈 {plan.leftover:,.0f}원). "
                    f"목표보다 가장 부족한 종목은 {_short(low.name)}({low.gap_pp:+.1f}%p)입니다.")
         url = upload(render_rebalance(plan), "rebalance.png")
-        sync_section(n, page_id, C.REBALANCE_HEADING, summary, url, C.CHART_HEADING)
+        sync_section(n, page_id, C.REBALANCE_HEADING, summary, url, C.CHART_HEADING, C.PURPOSES["rebalance"])
     except Exception as e:
         log.exception("① 리밸런싱 가이드 실패")
         errors.append(f"리밸런싱 가이드: {e}")
@@ -55,9 +55,9 @@ def update_extra_blocks(n: Notion, page_id: str, trades: list[Trade], holdings: 
         dep = mine["deposit"].iloc[-1]
         parts = ", ".join(f"{k} {fmt_pct(latest_rate(v))}" for k, v in series.items())
         best = max(series, key=lambda k: latest_rate(series[k]))
-        summary = f"넣은 돈 {dep:,.0f}원 기준 수익률 — {parts}. 지금까지는 '{best}'이(가) 가장 좋았습니다."
+        summary = f"넣은 돈 {dep:,.0f}원 기준 수익률 — {parts}. 지금까지 가장 좋았던 선택: {best}."
         url = upload(render_performance(series), "performance.png")
-        sync_section(n, page_id, C.PERFORMANCE_HEADING, summary, url, C.REBALANCE_HEADING)
+        sync_section(n, page_id, C.PERFORMANCE_HEADING, summary, url, C.REBALANCE_HEADING, C.PURPOSES["performance"])
     except Exception as e:
         log.exception("② 적립식 성과 비교 실패")
         errors.append(f"적립식 성과 비교: {e}")
@@ -78,7 +78,7 @@ def update_extra_blocks(n: Notion, page_id: str, trades: list[Trade], holdings: 
                    f"매달 {int(C.HEALTHCARE_SHARE * 100)}%를 {C.HEALTHCARE_ETF[1]}에 넣었다면 "
                    f"내 수익률은 {fmt_pct(mine_rate)} → {fmt_pct(hc_rate)}였습니다.")
         url = upload(render_pharma(norm, rows, names, mine_rate, hc_rate), "pharma.png")
-        sync_section(n, page_id, C.PHARMA_HEADING, summary, url, C.PERFORMANCE_HEADING)
+        sync_section(n, page_id, C.PHARMA_HEADING, summary, url, C.PERFORMANCE_HEADING, C.PURPOSES["pharma"])
     except Exception as e:
         log.exception("③ 제약·바이오 워치 실패")
         errors.append(f"제약·바이오 워치: {e}")
