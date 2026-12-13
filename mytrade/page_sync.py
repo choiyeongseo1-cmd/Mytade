@@ -203,6 +203,51 @@ def sync_chart_section(n: Notion, page_id: str, image_url: str) -> None:
     log.info("분류별 비율 제목과 이미지 블록을 새로 만들었습니다.")
 
 
+def _section_end(blocks: list[dict], hi: int) -> int:
+    """제목 hi 아래 본문(문단·이미지·표)의 마지막 블록 위치."""
+    j = hi
+    while j + 1 < len(blocks) and blocks[j + 1]["type"] in ("paragraph", "image", "table"):
+        j += 1
+    return j
+
+
+def sync_section(n: Notion, page_id: str, heading: str, summary: str, image_url: str, prev_heading: str) -> None:
+    """[제목 · 요약 문단 · 이미지] 섹션. 없으면 prev_heading 섹션 바로 아래에 만들고,
+    있으면 요약 문장과 이미지 링크만 바꾼다."""
+    para = {"object": "block", "type": "paragraph", "paragraph": {"rich_text": text(summary)}}
+    image = {"object": "block", "type": "image", "image": {"type": "external", "external": {"url": image_url}}}
+    blocks = n.children(page_id)
+    hi = find_index(blocks, is_heading_with(heading))
+    if hi < 0:
+        pi = find_index(blocks, is_heading_with(prev_heading))
+        if pi >= 0:
+            anchor = blocks[_section_end(blocks, pi)]["id"]
+        else:
+            first_db = find_index(blocks, lambda b: b["type"] == "child_database")
+            limit = first_db if first_db >= 0 else len(blocks)
+            anchor = blocks[limit - 1]["id"] if limit > 0 else None
+        n.append_children(page_id, [
+            {"object": "block", "type": "heading_3", "heading_3": {"rich_text": text(heading)}}, para, image,
+        ], after=anchor)
+        log.info("'%s' 섹션을 새로 만들었습니다.", heading)
+        return
+
+    nxt = blocks[hi + 1] if hi + 1 < len(blocks) else None
+    if nxt is not None and nxt["type"] == "paragraph":
+        if block_text(nxt) != summary:
+            n.update_block(nxt["id"], {"paragraph": {"rich_text": text(summary)}})
+        last = nxt
+    else:
+        last = n.append_children(page_id, [para], after=blocks[hi]["id"])[0]
+        blocks = n.children(page_id)
+        hi = find_index(blocks, is_heading_with(heading))
+    img_i = hi + 2
+    if img_i < len(blocks) and blocks[img_i]["type"] == "image":
+        n.update_block(blocks[img_i]["id"], {"image": {"external": {"url": image_url}}})
+    else:
+        n.append_children(page_id, [image], after=last["id"])
+
+
 def new_table(head: list[Cell], rows: list[list[Cell]]) -> dict:
     return {
         "object": "block", "type": "table",

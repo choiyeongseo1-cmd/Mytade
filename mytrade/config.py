@@ -20,6 +20,34 @@ DIARY_HEADING_PREFIX = "📝 매매일기"
 TRADES_LABEL = "📋 매매일지"
 HOLDINGS_HEADING = "💼 보유주식"
 CHART_HEADING = "📊 분류별 비율"
+REBALANCE_HEADING = "🎯 목표 비중 리밸런싱 가이드"
+PERFORMANCE_HEADING = "📈 내 적립식 성과 vs 다른 선택"
+PHARMA_HEADING = "💊 약대생의 제약·바이오 워치"
+
+# ① 목표 비중 (매매일기 2026-09-15에 정한 비중) 과 매달 적립 금액
+TARGET_WEIGHTS = {            # 티커: (이름, 목표비중)
+    "360750": ("TIGER 미국S&P500", 0.40),
+    "367380": ("ACE 미국나스닥100", 0.25),
+    "458730": ("TIGER 미국배당다우존스", 0.20),
+    "102110": ("TIGER 200", 0.15),
+}
+MONTHLY_BUDGET = 500_000
+
+# ② 비교 대상
+BENCH_SP500 = ("360750", "S&P500만 샀다면")
+BENCH_KOSPI200 = ("102110", "KOSPI200만 샀다면")
+
+# ③ 제약·바이오 워치리스트
+PHARMA_STOCKS = [
+    ("068270", "셀트리온"),
+    ("207940", "삼성바이오로직스"),
+    ("000100", "유한양행"),
+    ("128940", "한미약품"),
+    ("196170", "알테오젠"),
+]
+HEALTHCARE_ETF = ("143860", "TIGER 헬스케어")
+KOSPI200_PROXY = ("102110", "KOSPI200")
+HEALTHCARE_SHARE = 0.10       # '헬스케어 ETF를 10% 넣었다면' 가정
 
 CATEGORIES = ["국내종목", "국내ETF", "해외종목", "국내ETF-해외", "해외ETF"]
 

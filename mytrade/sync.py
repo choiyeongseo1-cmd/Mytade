@@ -17,7 +17,8 @@ from .notion_api import Notion, plain
 from . import github_upload as GH
 from .chart import render_png
 from .page_sync import norm, sync_chart_section, sync_page
-from .prices import latest_price
+from .blocks import update_extra_blocks
+from .prices import history, latest_price
 
 log = logging.getLogger("mytrade")
 
@@ -215,25 +216,47 @@ def run(n: Notion, page_id: str) -> None:
         did = norm(diary["id"])
         diary_trades = sorted([t for t in trades if did in t.diary_ids], key=lambda t: (t.date, t.created_time))
     sync_page(n, page_id, diary_db, diary, diary_trades, holdings, summary)
-    update_chart(n, page_id, holdings)
+    errors = update_charts(n, page_id, trades, holdings)
+    if errors:
+        raise SystemExit("일부 블록 갱신 실패: " + " / ".join(errors))
     log.info("완료")
 
 
-def update_chart(n: Notion, page_id: str, holdings: list[Holding]) -> None:
-    """분류별 비율 이미지를 만들어 mychart에 덮어쓰고, Notion 이미지 링크를 실행 시각으로 바꾼다."""
+def make_uploader(n: Notion):
+    """이미지를 mychart의 charts/<파일이름>에 덮어쓰고, 끝에 실행 시각을 붙인 공개 링크를 돌려준다."""
     token, repo, path, branch = GH.settings()
-    if not token:
-        log.warning("MYCHART_TOKEN이 없어 분류별 비율 이미지는 건너뜁니다.")
-        return
-    png = render_png(holdings)
+    folder = path.rsplit("/", 1)[0] if "/" in path else ""
     stamp = C.now_kst().strftime("%Y%m%d%H%M")
+
+    def upload(png: bytes, filename: str) -> str:
+        p = f"{folder}/{filename}" if folder else filename
+        if n.dry_run:
+            log.info("[dry-run] %s %d바이트, 업로드는 하지 않음", p, len(png))
+        else:
+            GH.upload(png, token, repo, p, branch, f"{filename} 갱신 {stamp} KST")
+        return f"{GH.raw_url(repo, p, branch)}?t={stamp}"
+    return token, upload
+
+
+def update_charts(n: Notion, page_id: str, trades: list[Trade], holdings: list[Holding]) -> list[str]:
+    """분류별 비율 + 추가 블록 ①②③ 이미지를 mychart에 덮어쓰고 Notion 이미지 링크를 바꾼다."""
+    token, upload = make_uploader(n)
+    if not token:
+        log.warning("MYCHART_TOKEN이 없어 이미지 블록들은 건너뜁니다.")
+        return []
+    errors = []
+    try:
+        url = upload(render_png(holdings), GH.settings()[2].rsplit("/", 1)[-1])
+        if not n.dry_run:
+            sync_chart_section(n, page_id, url)
+        log.info("분류별 비율 이미지 링크: %s", url)
+    except Exception as e:
+        log.exception("분류별 비율 실패")
+        errors.append(f"분류별 비율: {e}")
     if n.dry_run:
-        log.info("[dry-run] 이미지 %d바이트, 업로드는 하지 않음", len(png))
-        return
-    GH.upload(png, token, repo, path, branch, f"분류별 비율 갱신 {stamp} KST")
-    url = f"{GH.raw_url(repo, path, branch)}?t={stamp}"
-    sync_chart_section(n, page_id, url)
-    log.info("분류별 비율 이미지 링크: %s", url)
+        return errors
+    errors += update_extra_blocks(n, page_id, trades, holdings, upload, history)
+    return errors
 
 
 def main(argv: list[str] | None = None) -> None:
