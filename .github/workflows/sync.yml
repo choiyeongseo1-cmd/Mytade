@@ -26,10 +26,14 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Install Korean font
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-nanum
+
       - name: Install
         run: pip install -r requirements.txt
 
       - name: Sync
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          MYCHART_TOKEN: ${{ secrets.MYCHART_TOKEN }}   # 공개 저장소 mychart에 이미지 올리기
         run: python -m mytrade.sync
